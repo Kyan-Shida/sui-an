@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>岁安 - 聊天记录查看器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px;
+            color: white;
+        }
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 8px;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .stat-label {
+            color: #666;
+            margin-top: 5px;
+        }
+        .section {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .section h2 {
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+        .conversation {
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            overflow: hidden;
+        }
+        .conv-header {
+            background: #f8f9fa;
+            padding: 12px 15px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .conv-header:hover {
+            background: #e9ecef;
+        }
+        .conv-title {
+            font-weight: 600;
+            color: #333;
+        }
+        .conv-meta {
+            font-size: 12px;
+            color: #666;
+        }
+        .messages {
+            padding: 15px;
+            display: none;
+        }
+        .messages.show {
+            display: block;
+        }
+        .message {
+            margin-bottom: 15px;
+            padding: 12px;
+            border-radius: 8px;
+        }
+        .message.user {
+            background: #e3f2fd;
+            border-left: 4px solid #2196f3;
+        }
+        .message.assistant {
+            background: #f3e5f5;
+            border-left: 4px solid #9c27b0;
+        }
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+        .message-role {
+            font-weight: 600;
+            color: #333;
+        }
+        .message-time {
+            color: #999;
+        }
+        .message-content {
+            color: #333;
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .search-input {
+            flex: 1;
+            padding: 10px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        .search-btn {
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .search-btn:hover {
+            opacity: 0.9;
+        }
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+        }
+        .toggle-icon {
+            transition: transform 0.3s;
+        }
+        .toggle-icon.rotate {
+            transform: rotate(180deg);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>岁安 - 聊天记录查看器</h1>
+            <p>查看和管理你的 AI 对话历史</p>
+        </div>
+
+        <div class="stats" id="stats">
+            <div class="stat-card">
+                <div class="stat-number" id="userCount">-</div>
+                <div class="stat-label">用户数量</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="convCount">-</div>
+                <div class="stat-label">对话数量</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="msgCount">-</div>
+                <div class="stat-label">消息数量</div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>用户筛选</h2>
+            <div class="search-box">
+                <select id="userFilter" class="search-input" onchange="filterByUser()">
+                    <option value="">所有用户</option>
+                </select>
+                <button class="search-btn" onclick="loadData()">刷新</button>
+            </div>
+            <p id="currentFilterInfo" style="color: #666; margin-top: 10px;"></p>
+        </div>
+
+        <div class="section">
+            <h2>搜索消息</h2>
+            <div class="search-box">
+                <input type="text" class="search-input" id="searchInput" placeholder="输入关键词搜索消息...">
+                <button class="search-btn" onclick="searchMessages()">搜索</button>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>对话列表</h2>
+            <div id="conversations">
+                <div class="loading">正在加载数据...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allData = null;
+        let currentUserId = null;
+
+        // 从URL获取用户ID参数
+        function getUserIdFromUrl() {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get('user_id');
+        }
+
+        // 加载数据
+        async function loadData() {
+            try {
+                currentUserId = getUserIdFromUrl();
+                let url = '/api/history';
+                if (currentUserId) {
+                    url += '?user_id=' + currentUserId;
+                }
+                
+                const response = await fetch(url);
+                allData = await response.json();
+                
+                // 更新用户筛选下拉框
+                updateUserFilter();
+                
+                // 显示当前筛选信息
+                if (currentUserId) {
+                    const user = allData.users.find(u => u.id == currentUserId);
+                    const userName = user ? user.username : '用户 ' + currentUserId;
+                    document.getElementById('currentFilterInfo').innerHTML = 
+                        `当前显示: <strong>${userName}</strong> 的聊天记录`;
+                } else {
+                    document.getElementById('currentFilterInfo').textContent = '当前显示: 所有用户的聊天记录';
+                }
+                
+                displayStats();
+                displayConversations();
+            } catch (error) {
+                document.getElementById('conversations').innerHTML = 
+                    `<div class="no-data">加载失败: ${error.message}</div>`;
+            }
+        }
+
+        // 更新用户筛选下拉框
+        function updateUserFilter() {
+            const select = document.getElementById('userFilter');
+            // 保留第一个选项
+            select.innerHTML = '<option value="">所有用户</option>';
+            
+            allData.users.forEach(user => {
+                const option = document.createElement('option');
+                option.value = user.id;
+                option.textContent = `${user.username} (ID: ${user.id})`;
+                if (currentUserId && user.id == currentUserId) {
+                    option.selected = true;
+                }
+                select.appendChild(option);
+            });
+        }
+
+        // 根据用户筛选
+        function filterByUser() {
+            const userId = document.getElementById('userFilter').value;
+            if (userId) {
+                window.location.href = '/history?user_id=' + userId;
+            } else {
+                window.location.href = '/history';
+            }
+        }
+
+        // 显示统计
+        function displayStats() {
+            document.getElementById('userCount').textContent = allData.users.length;
+            document.getElementById('convCount').textContent = allData.conversations.length;
+            document.getElementById('msgCount').textContent = allData.messages.length;
+        }
+
+        // 显示对话列表
+        function displayConversations() {
+            const container = document.getElementById('conversations');
+            
+            if (allData.conversations.length === 0) {
+                container.innerHTML = '<div class="no-data">暂无对话记录</div>';
+                return;
+            }
+
+            container.innerHTML = allData.conversations.map(conv => {
+                const convMessages = allData.messages.filter(m => m.conversation_id === conv.id);
+                const firstMessage = convMessages.find(m => m.role === 'user');
+                const preview = firstMessage ? firstMessage.content.substring(0, 50) + '...' : '无预览';
+                
+                return `
+                    <div class="conversation">
+                        <div class="conv-header" onclick="toggleMessages(${conv.id})">
+                            <div>
+                                <div class="conv-title">对话 #${conv.id}</div>
+                                <div class="conv-meta">${preview} | ${convMessages.length} 条消息</div>
+                            </div>
+                            <div>
+                                <span class="conv-meta">${conv.created_at}</span>
+                                <span class="toggle-icon" id="icon-${conv.id}">▼</span>
+                            </div>
+                        </div>
+                        <div class="messages" id="messages-${conv.id}">
+                            ${convMessages.map(msg => `
+                                <div class="message ${msg.role}">
+                                    <div class="message-header">
+                                        <span class="message-role">${msg.role === 'user' ? '你' : 'AI'} ${msg.agent_type ? `(${msg.agent_type})` : ''}</span>
+                                        <span class="message-time">${msg.created_at}</span>
+                                    </div>
+                                    <div class="message-content">${escapeHtml(msg.content)}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 切换消息显示
+        function toggleMessages(convId) {
+            const messagesDiv = document.getElementById(`messages-${convId}`);
+            const icon = document.getElementById(`icon-${convId}`);
+            messagesDiv.classList.toggle('show');
+            icon.classList.toggle('rotate');
+        }
+
+        // 搜索消息
+        function searchMessages() {
+            const keyword = document.getElementById('searchInput').value.toLowerCase();
+            if (!keyword) {
+                displayConversations();
+                return;
+            }
+
+            const filteredMessages = allData.messages.filter(m => 
+                m.content.toLowerCase().includes(keyword)
+            );
+
+            const container = document.getElementById('conversations');
+            if (filteredMessages.length === 0) {
+                container.innerHTML = '<div class="no-data">未找到匹配的消息</div>';
+                return;
+            }
+
+            container.innerHTML = `
+                <div style="margin-bottom: 15px; color: #667eea;">
+                    找到 ${filteredMessages.length} 条包含 "${keyword}" 的消息
+                </div>
+                ${filteredMessages.map(msg => {
+                    const conv = allData.conversations.find(c => c.id === msg.conversation_id);
+                    return `
+                        <div class="message ${msg.role}" style="margin-bottom: 10px;">
+                            <div class="message-header">
+                                <span class="message-role">${msg.role === 'user' ? '你' : 'AI'} ${msg.agent_type ? `(${msg.agent_type})` : ''}</span>
+                                <span class="message-time">对话 #${msg.conversation_id} | ${msg.created_at}</span>
+                            </div>
+                            <div class="message-content">${escapeHtml(msg.content)}</div>
+                        </div>
+                    `;
+                }).join('')}
+            `;
+        }
+
+        // HTML 转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 页面加载时获取数据
+        loadData();
+    </script>
+</body>
+</html>
